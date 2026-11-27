@@ -186,3 +186,6 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - `useExpenses`: zamiast flagi `loading` pamiętamy klucz żądania, do którego należy ostatni wynik
   (`loading = result.key !== requestKey`). Efekt nie ustawia stanu synchronicznie (reguła lintera hooków),
   a stara strona zostaje widoczna (przygaszona) podczas ładowania kolejnej.
+- `getErrorMessage`: „Can't reach the server” tylko dla prawdziwego błędu sieci (`axios.isAxiosError` bez `response`).
+  Wyjątek spoza axiosa (błąd w naszym kodzie) → ogólny komunikat + `console.error` (raz na błąd, `WeakSet`).
+  Błędów axiosa nie logujemy: mają w sobie konfigurację żądania z nagłówkiem `Authorization` (token).
