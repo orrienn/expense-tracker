@@ -40,8 +40,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                                                   WebRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
+            // A binding failure means the value couldn't even be converted (e.g. ?from=abc for a date).
+            // Spring's default message names Java types ("Failed to convert ... java.time.LocalDate"),
+            // so we send a short generic one instead.
+            String message = error.isBindingFailure() ? "invalid value" : error.getDefaultMessage();
             // A field can break several rules at once; one message per field is enough
-            errors.putIfAbsent(error.getField(), error.getDefaultMessage());
+            errors.putIfAbsent(error.getField(), message);
         }
         ProblemDetail problem = ex.getBody();
         problem.setDetail("Validation failed");

@@ -6,6 +6,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
@@ -15,8 +16,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
+// The index matches the most common query: one user's expenses ordered/filtered by date.
+// Without it the database has to scan all expenses of all users. ddl-auto=update creates it automatically.
 @Entity
-@Table(name = "expenses")
+@Table(name = "expenses", indexes = @Index(name = "idx_expenses_user_date", columnList = "user_id, expense_date"))
 public class Expense {
 
     public static final int DESCRIPTION_MAX_LENGTH = 255;

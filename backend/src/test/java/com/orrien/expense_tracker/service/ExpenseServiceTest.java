@@ -1,8 +1,10 @@
 package com.orrien.expense_tracker.service;
 
 import com.orrien.expense_tracker.dto.CategoryResponse;
+import com.orrien.expense_tracker.dto.ExpenseFilter;
 import com.orrien.expense_tracker.dto.ExpenseRequest;
 import com.orrien.expense_tracker.dto.ExpenseResponse;
+import com.orrien.expense_tracker.dto.PageResponse;
 import com.orrien.expense_tracker.exception.CategoryNotFoundException;
 import com.orrien.expense_tracker.exception.ExpenseNotFoundException;
 import com.orrien.expense_tracker.model.Category;
@@ -17,6 +19,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -52,17 +60,57 @@ class ExpenseServiceTest {
     private final User owner = new User("jan@example.com", "hashed");
 
     @Test
-    void list_returnsUsersExpensesAsDtos() {
+    void list_returnsPageOfDtos() {
         Category food = categoryWithId(10L, "Food");
-        when(expenseRepository.findAllByUserIdOrderByDateDescIdDesc(USER_ID)).thenReturn(List.of(
-                expenseWithId(100L, "12.50", food),
-                expenseWithId(101L, "3.00", null)));
+        List<Expense> content = List.of(expenseWithId(100L, "12.50", food), expenseWithId(101L, "3.00", null));
+        // PageImpl = what the repository would return: 2 expenses on page 1 (of size 2) out of 5 in total
+        when(expenseRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(content, PageRequest.of(1, 2), 5));
 
-        List<ExpenseResponse> result = expenseService.list(USER_ID);
+        PageResponse<ExpenseResponse> result = expenseService.list(USER_ID, filter(null, 1, 2));
 
-        assertThat(result).extracting(ExpenseResponse::id).containsExactly(100L, 101L);
-        assertThat(result.get(0).category()).isEqualTo(new CategoryResponse(10L, "Food"));
-        assertThat(result.get(1).category()).isNull();
+        assertThat(result.content()).extracting(ExpenseResponse::id).containsExactly(100L, 101L);
+        assertThat(result.content().get(0).category()).isEqualTo(new CategoryResponse(10L, "Food"));
+        assertThat(result.content().get(1).category()).isNull();
+        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.size()).isEqualTo(2);
+        assertThat(result.totalElements()).isEqualTo(5);
+        assertThat(result.totalPages()).isEqualTo(3);
+    }
+
+    @Test
+    void list_byDefault_requestsFirstPageNewestFirst() {
+        Pageable pageable = listAndCapturePageable(ExpenseFilter.empty());
+
+        assertThat(pageable.getPageNumber()).isZero();
+        assertThat(pageable.getPageSize()).isEqualTo(ExpenseFilter.DEFAULT_PAGE_SIZE);
+        // id as a tie-breaker: same date -> the later-added expense first
+        assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "date", "id"));
+    }
+
+    @Test
+    void list_byDateAscending_sortsIdTheSameWay() {
+        Pageable pageable = listAndCapturePageable(filter("date,asc", 0, 20));
+
+        assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "date", "id"));
+    }
+
+    @Test
+    void list_byAmount_usesNewestFirstAsTieBreaker() {
+        Pageable pageable = listAndCapturePageable(filter("amount,asc", 2, 50));
+
+        assertThat(pageable.getPageNumber()).isEqualTo(2);
+        assertThat(pageable.getPageSize()).isEqualTo(50);
+        assertThat(pageable.getSort()).isEqualTo(
+                Sort.by(Sort.Direction.ASC, "amount").and(Sort.by(Sort.Direction.DESC, "date", "id")));
+    }
+
+    @Test
+    void list_rejectsSortByFieldOutsideWhitelist() {
+        // Normally stopped earlier by @Pattern in ExpenseFilter; the service must not sort by it either
+        assertThatThrownBy(() -> expenseService.list(USER_ID, filter("user.passwordHash,asc", 0, 20)))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(expenseRepository, never()).findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test
@@ -169,7 +217,22 @@ class ExpenseServiceTest {
 
         assertThatThrownBy(() -> expenseService.delete(USER_ID, 100L))
                 .isInstanceOf(ExpenseNotFoundException.class);
-        verify(expenseRepository, never()).delete(any());
+        verify(expenseRepository, never()).delete(any(Expense.class));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Pageable listAndCapturePageable(ExpenseFilter filter) {
+        when(expenseRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
+
+        expenseService.list(USER_ID, filter);
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(expenseRepository).findAll(any(Specification.class), pageable.capture());
+        return pageable.getValue();
+    }
+
+    private static ExpenseFilter filter(String sort, int page, int size) {
+        return new ExpenseFilter(null, null, null, null, null, null, sort, page, size);
     }
 
     private static ExpenseRequest request(String amount, Long categoryId) {

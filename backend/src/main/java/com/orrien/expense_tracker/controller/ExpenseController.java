@@ -1,7 +1,9 @@
 package com.orrien.expense_tracker.controller;
 
+import com.orrien.expense_tracker.dto.ExpenseFilter;
 import com.orrien.expense_tracker.dto.ExpenseRequest;
 import com.orrien.expense_tracker.dto.ExpenseResponse;
+import com.orrien.expense_tracker.dto.PageResponse;
 import com.orrien.expense_tracker.security.CurrentUserId;
 import com.orrien.expense_tracker.service.ExpenseService;
 import jakarta.validation.Valid;
@@ -16,8 +18,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/expenses")
 public class ExpenseController {
@@ -28,10 +28,12 @@ public class ExpenseController {
         this.expenseService = expenseService;
     }
 
-    // For now the full list, newest first; filters, sorting and paging come in Stage 3
+    // GET /api/expenses?from=2026-11-01&to=2026-11-30&categoryId=5&minAmount=10&sort=amount,desc&page=0&size=20
+    // A record parameter without @RequestBody is filled from the URL query parameters (@ModelAttribute).
+    // @Valid checks it; invalid or unparsable values -> 400 with an "errors" map, like for request bodies.
     @GetMapping
-    public List<ExpenseResponse> list(@CurrentUserId Long userId) {
-        return expenseService.list(userId);
+    public PageResponse<ExpenseResponse> list(@CurrentUserId Long userId, @Valid ExpenseFilter filter) {
+        return expenseService.list(userId, filter);
     }
 
     // @Valid checks amount (positive, max 2 decimals) and date (required, not in the future)

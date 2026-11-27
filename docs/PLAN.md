@@ -20,7 +20,7 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 | POST | /categories | dodanie kategorii |
 | PUT | /categories/{id} | edycja |
 | DELETE | /categories/{id} | usunięcie |
-| GET | /expenses | lista z filtrami: `from`, `to`, `categoryId`, `minAmount`, `maxAmount`, `sort`, `page` |
+| GET | /expenses | lista z filtrami: `from`, `to`, `categoryId`, `uncategorized`, `minAmount`, `maxAmount`, `sort`, `page`, `size` |
 | POST | /expenses | dodanie wydatku |
 | PUT | /expenses/{id} | edycja |
 | DELETE | /expenses/{id} | usunięcie |
@@ -60,7 +60,7 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - [x] Frontend: strona wydatków (lista + formularz dodawania/edycji)
 
 ### Etap 3: Filtrowanie i statystyki
-- [ ] Filtrowanie, sortowanie i paginacja wydatków (backend)
+- [x] Filtrowanie, sortowanie i paginacja wydatków (backend)
 - [ ] Frontend: panel filtrów i paginacja
 - [ ] Endpoint `/stats/summary`
 - [ ] Frontend: dashboard z wykresami (Recharts)
@@ -156,3 +156,19 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - Błędy 400 z backendu (`errors` w `ProblemDetail`) trafiają pod pola formularza (`getFieldErrors`).
 - Na telefonie tabela wydatków przewija się w bok we własnym kontenerze (kolumna kwoty jest wtedy poza ekranem;
   do rozważenia widok kart na wąskich ekranach).
+- `GET /expenses`: parametry zbiera rekord `ExpenseFilter` (wiązany z URL-a, `@Valid`). Wszystkie filtry opcjonalne,
+  zakresy dat i kwot włącznie. `uncategorized=true` = wydatki bez kategorii (nie razem z `categoryId`).
+  Złe wartości → 400 z mapą `errors`; wartość nie do sparsowania (np. `from=abc`) → `"invalid value"` zamiast
+  technicznego komunikatu Springa. Uwaga: wtedy Spring nie tworzy rekordu, więc pozostałe reguły (np. `size`)
+  zgłosi dopiero kolejne żądanie. Błędy zakresów mają klucze `dateRangeValid`, `amountRangeValid`, `categoryFilterValid`.
+- Filtry jako Specifications (wbudowane w Spring Data JPA, `ExpenseSpecifications`): serwis składa tylko podane warunki
+  przez `Specification.allOf`, `ownedBy(userId)` zawsze. Zamiast `@Query` z `(:x IS NULL OR ...)`, które na Postgresie
+  ma problemy z typem parametrów `null`. `findAll(spec, pageable)` nadpisane w repozytorium tylko po to, żeby dodać `@EntityGraph`.
+- Sortowanie `sort=date|amount,asc|desc` (domyślnie `date,desc`), biała lista przez `@Pattern`: dowolne pole
+  (np. `user.passwordHash`) pozwalałoby zgadywać dane po kolejności wyników. Zawsze dodatkowe sortowanie po `date`/`id`,
+  żeby kolejność była stabilna między stronami.
+- Paginacja: `page` od 0, `size` domyślnie 20, maks. 100. Odpowiedź to własny `PageResponse`
+  (`content`, `page`, `size`, `totalElements`, `totalPages`), a nie springowy `Page`. Strona za końcem = pusta lista.
+- Indeks `idx_expenses_user_date (user_id, expense_date)` pod najczęstsze zapytanie (tworzony przez `ddl-auto=update`).
+- `JpaSpecificationExecutor` dodaje `delete(DeleteSpecification)`, więc w testach `delete(any())` jest niejednoznaczne:
+  trzeba pisać `any(Expense.class)`.

@@ -10,6 +10,7 @@ import com.orrien.expense_tracker.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +23,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -79,14 +81,18 @@ class ExpenseIntegrationTest {
 
         mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(3)))
-                .andExpect(jsonPath("$[0].date").value("2026-03-01"))
-                .andExpect(jsonPath("$[0].amount").value(12.50))
-                .andExpect(jsonPath("$[0].category.id").value(food.getId()))
-                .andExpect(jsonPath("$[0].category.name").value("Food"))
-                .andExpect(jsonPath("$[1].date").value("2026-02-10"))
-                .andExpect(jsonPath("$[1].category").isEmpty())
-                .andExpect(jsonPath("$[2].date").value("2026-01-15"));
+                .andExpect(jsonPath("$.content", hasSize(3)))
+                .andExpect(jsonPath("$.content[0].date").value("2026-03-01"))
+                .andExpect(jsonPath("$.content[0].amount").value(12.50))
+                .andExpect(jsonPath("$.content[0].category.id").value(food.getId()))
+                .andExpect(jsonPath("$.content[0].category.name").value("Food"))
+                .andExpect(jsonPath("$.content[1].date").value("2026-02-10"))
+                .andExpect(jsonPath("$.content[1].category").isEmpty())
+                .andExpect(jsonPath("$.content[2].date").value("2026-01-15"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(1));
     }
 
     @Test
@@ -95,7 +101,8 @@ class ExpenseIntegrationTest {
 
         mockMvc.perform(get("/api/expenses").header("Authorization", bearer(bobToken)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(0));
         mockMvc.perform(put("/api/expenses/" + expenseId).header("Authorization", bearer(bobToken))
                         .contentType(MediaType.APPLICATION_JSON).content(expenseJson("1.00", "2026-03-01", null)))
                 .andExpect(status().isNotFound());
@@ -157,6 +164,172 @@ class ExpenseIntegrationTest {
         mockMvc.perform(post("/api/expenses").header("Authorization", bearer(aliceToken))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void filtersByDateRange_inclusive() throws Exception {
+        createExpense(aliceToken, expenseJson("1.00", "2026-01-31", null));
+        createExpense(aliceToken, expenseJson("2.00", "2026-02-01", null));
+        createExpense(aliceToken, expenseJson("3.00", "2026-02-28", null));
+        createExpense(aliceToken, expenseJson("4.00", "2026-03-01", null));
+
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("from", "2026-02-01").param("to", "2026-02-28"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].date", contains("2026-02-28", "2026-02-01")));
+    }
+
+    @Test
+    void filtersByCategory_andByUncategorized() throws Exception {
+        Category food = categoryRepository.save(new Category("Food", alice));
+        Category transport = categoryRepository.save(new Category("Transport", alice));
+        createExpense(aliceToken, expenseJson("1.00", "2026-03-01", food.getId()));
+        createExpense(aliceToken, expenseJson("2.00", "2026-03-02", transport.getId()));
+        createExpense(aliceToken, expenseJson("3.00", "2026-03-03", null));
+
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("categoryId", food.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].amount", contains(1.00)));
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("uncategorized", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].amount", contains(3.00)));
+    }
+
+    @Test
+    void filtersByAmountRange_inclusive() throws Exception {
+        createExpense(aliceToken, expenseJson("9.99", "2026-03-01", null));
+        createExpense(aliceToken, expenseJson("10.00", "2026-03-02", null));
+        createExpense(aliceToken, expenseJson("50.00", "2026-03-03", null));
+        createExpense(aliceToken, expenseJson("50.01", "2026-03-04", null));
+
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("minAmount", "10").param("maxAmount", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].amount", contains(50.00, 10.00)));
+    }
+
+    @Test
+    void combinesFilters() throws Exception {
+        Category food = categoryRepository.save(new Category("Food", alice));
+        createExpense(aliceToken, expenseJson("20.00", "2026-03-01", food.getId()));  // matches
+        createExpense(aliceToken, expenseJson("5.00", "2026-03-02", food.getId()));   // amount too small
+        createExpense(aliceToken, expenseJson("20.00", "2026-01-01", food.getId()));  // date too early
+        createExpense(aliceToken, expenseJson("20.00", "2026-03-03", null));          // other category
+
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("from", "2026-02-01").param("categoryId", food.getId().toString())
+                        .param("minAmount", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].date", contains("2026-03-01")));
+    }
+
+    @Test
+    void filterByAnotherUsersCategory_findsNothing() throws Exception {
+        Category bobsCategory = categoryRepository.save(new Category("Bob's", bob));
+        createExpense(bobToken, expenseJson("12.50", "2026-03-01", bobsCategory.getId()));
+
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("categoryId", bobsCategory.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)));
+    }
+
+    @Test
+    void sortsByAmount_withNewestFirstForEqualAmounts() throws Exception {
+        createExpense(aliceToken, expenseJson("30.00", "2026-03-01", null));
+        createExpense(aliceToken, expenseJson("10.00", "2026-03-02", null));
+        createExpense(aliceToken, expenseJson("10.00", "2026-03-03", null));
+
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("sort", "amount,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].date", contains("2026-03-03", "2026-03-02", "2026-03-01")));
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("sort", "amount,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].amount", contains(30.00, 10.00, 10.00)));
+    }
+
+    @Test
+    void sortsByDateAscending() throws Exception {
+        createExpense(aliceToken, expenseJson("1.00", "2026-03-02", null));
+        createExpense(aliceToken, expenseJson("2.00", "2026-03-01", null));
+
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("sort", "date,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].date", contains("2026-03-01", "2026-03-02")));
+    }
+
+    @Test
+    void pagesThroughResults() throws Exception {
+        for (int day = 1; day <= 5; day++) {
+            createExpense(aliceToken, expenseJson("1.00", "2026-03-0" + day, null));
+        }
+
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("page", "1").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].date", contains("2026-03-03", "2026-03-02")))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3));
+        // The last page is not full
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("page", "2").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].date", contains("2026-03-01")));
+        // A page past the end is just empty, not an error
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("page", "10").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(5));
+    }
+
+    // Each case: query parameter name, its value, and the key expected in the "errors" map
+    static Stream<Arguments> invalidFilters() {
+        return Stream.of(
+                Arguments.of("sort", "user.passwordHash,asc", "sort"),
+                Arguments.of("sort", "amount", "sort"),
+                Arguments.of("page", "-1", "page"),
+                Arguments.of("size", "0", "size"),
+                Arguments.of("size", "101", "size"),
+                Arguments.of("minAmount", "-5", "minAmount"),
+                Arguments.of("from", "abc", "from"),          // not a date
+                Arguments.of("from", "01.03.2026", "from"),   // not ISO format
+                Arguments.of("categoryId", "food", "categoryId")
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidFilters")
+    void invalidFilterIsRejected(String param, String value, String errorKey) throws Exception {
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken)).param(param, value))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors." + errorKey).exists());
+    }
+
+    @Test
+    void unparsableFilterValue_hasGenericMessage() throws Exception {
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken)).param("from", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.from").value("invalid value"));
+    }
+
+    @Test
+    void invalidRanges_areRejected() throws Exception {
+        mockMvc.perform(get("/api/expenses").header("Authorization", bearer(aliceToken))
+                        .param("from", "2026-03-02").param("to", "2026-03-01")
+                        .param("minAmount", "50").param("maxAmount", "10")
+                        .param("categoryId", "1").param("uncategorized", "true"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.dateRangeValid").exists())
+                .andExpect(jsonPath("$.errors.amountRangeValid").exists())
+                .andExpect(jsonPath("$.errors.categoryFilterValid").exists());
     }
 
     private User createUser() {
