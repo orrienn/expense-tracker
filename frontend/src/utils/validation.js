@@ -68,6 +68,17 @@ export function validateExpenseDate(date, today) {
   return null
 }
 
+// Min/max amount in the expense filters: optional, 0 is allowed (unlike an expense amount)
+export function validateFilterAmount(text) {
+  const amount = normalizeAmount(text)
+  if (!amount) return null
+  if (!/^\d+(\.\d+)?$/.test(amount)) return 'Enter a valid amount, e.g. 12.50.'
+  const [integerPart, fractionPart = ''] = amount.split('.')
+  if (fractionPart.length > AMOUNT_MAX_FRACTION_DIGITS) return 'Use at most 2 decimal places.'
+  if (integerPart.replace(/^0+/, '').length > AMOUNT_MAX_INTEGER_DIGITS) return 'Amount is too large.'
+  return null
+}
+
 export function validateDescription(description) {
   if (description.trim().length > EXPENSE_DESCRIPTION_MAX_LENGTH) {
     return `Description must be at most ${EXPENSE_DESCRIPTION_MAX_LENGTH} characters.`

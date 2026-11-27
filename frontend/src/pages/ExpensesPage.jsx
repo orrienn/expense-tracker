@@ -1,20 +1,26 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getErrorMessage } from '../api/errors.js'
 import Button from '../components/Button.jsx'
 import ErrorAlert from '../components/ErrorAlert.jsx'
+import ExpenseFilters from '../components/ExpenseFilters.jsx'
 import ExpenseForm from '../components/ExpenseForm.jsx'
 import ExpenseTable from '../components/ExpenseTable.jsx'
 import Modal from '../components/Modal.jsx'
+import Pagination from '../components/Pagination.jsx'
 import { useCategories } from '../hooks/useCategories.js'
+import { useExpenseQuery } from '../hooks/useExpenseQuery.js'
 import { useExpenses } from '../hooks/useExpenses.js'
+import { EMPTY_FILTERS, hasActiveFilters, pickFilters } from '../utils/expenseQuery.js'
 import { formatAmount, formatDate } from '../utils/format.js'
 import styles from './ExpensesPage.module.css'
 
 const MISSING_MESSAGE = 'This expense or its category no longer exists. The list has been refreshed.'
 
 function ExpensesPage() {
-  const { expenses, loading, error, reload, add, update, remove } = useExpenses()
-  // Categories for the <select> in the form
+  // Filters, sort and page live in the URL (see useExpenseQuery)
+  const { query, setFilters, setSort, setPage } = useExpenseQuery()
+  const { data: expensePage, loading, error, reload, add, update, remove } = useExpenses(query)
+  // Categories for the <select> in the form and in the filters
   const categoriesState = useCategories()
 
   // null = modal closed; { expense: null } = adding; { expense } = editing that expense
@@ -22,6 +28,18 @@ function ExpensesPage() {
   const [deletingId, setDeletingId] = useState(null)
   // Page-level message, e.g. when an expense was already deleted in another tab
   const [notice, setNotice] = useState(null)
+
+  const filtered = hasActiveFilters(query)
+
+  // The page number is past the end, e.g. after deleting the only expense on the last page,
+  // or a link with ?page=99. Jump to the last existing page; "replace" so the back button
+  // doesn't return to the empty page.
+  const pastLastPage =
+    !loading && expensePage && expensePage.content.length === 0 && query.page > 1
+  const lastPage = Math.max(expensePage?.totalPages ?? 1, 1)
+  useEffect(() => {
+    if (pastLastPage) setPage(lastPage, { replace: true })
+  }, [pastLastPage, lastPage, setPage])
 
   // 404: the expense or the chosen category was deleted elsewhere -> refresh both lists
   function handleMissing() {
@@ -70,8 +88,13 @@ function ExpensesPage() {
     }
   }
 
+  function clearFilters() {
+    setFilters(EMPTY_FILTERS)
+  }
+
   function renderContent() {
-    if (loading) {
+    // Only before the very first page arrives; later loads keep the old table visible (dimmed)
+    if (!expensePage && loading) {
       return <p className={styles.status}>Loading expenses…</p>
     }
 
@@ -79,38 +102,83 @@ function ExpensesPage() {
       return (
         <div className={styles.loadError}>
           <ErrorAlert>Couldn&apos;t load expenses. {getErrorMessage(error)}</ErrorAlert>
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
+          <div className={styles.errorActions}>
+            <Button variant="secondary" onClick={reload}>
+              Try again
+            </Button>
+            {filtered && (
+              <Button variant="secondary" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            )}
+          </div>
+        </div>
+      )
+    }
+
+    // While the page number is being corrected (see pastLastPage above), show nothing new yet
+    if (pastLastPage) {
+      return null
+    }
+
+    const cardClasses = [styles.card, loading && styles.refreshing].filter(Boolean).join(' ')
+
+    if (expensePage.totalElements === 0) {
+      return (
+        <div className={cardClasses}>
+          {filtered ? (
+            <div className={styles.emptyFiltered}>
+              <p className={styles.empty}>No expenses match your filters.</p>
+              <Button variant="secondary" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            </div>
+          ) : (
+            <p className={styles.empty}>No expenses yet. Click &quot;Add expense&quot; to record your first one.</p>
+          )}
         </div>
       )
     }
 
     return (
-      <div className={styles.card}>
-        {expenses.length === 0 ? (
-          <p className={styles.empty}>No expenses yet. Click &quot;Add expense&quot; to record your first one.</p>
-        ) : (
-          <ExpenseTable
-            expenses={expenses}
-            onEdit={(expense) => {
-              setNotice(null)
-              setModal({ expense })
-            }}
-            onDelete={handleDelete}
-            deletingId={deletingId}
+      // aria-busy: tells screen readers the content is being updated
+      <div className={cardClasses} aria-busy={loading}>
+        <ExpenseTable
+          expenses={expensePage.content}
+          sort={query.sort}
+          onSortChange={setSort}
+          onEdit={(expense) => {
+            setNotice(null)
+            setModal({ expense })
+          }}
+          onDelete={handleDelete}
+          deletingId={deletingId}
+        />
+        <div className={styles.pagination}>
+          {/* The page number of the loaded data (API counts from 0), not of the URL: while the next page
+              is loading, the summary must still describe the rows that are on screen */}
+          <Pagination
+            page={expensePage.page + 1}
+            pageSize={expensePage.size}
+            itemCount={expensePage.content.length}
+            totalElements={expensePage.totalElements}
+            totalPages={expensePage.totalPages}
+            onPageChange={setPage}
+            disabled={loading}
           />
-        )}
+        </div>
       </div>
     )
   }
+
+  const appliedFilters = pickFilters(query)
 
   return (
     <section>
       <div className={styles.header}>
         <div>
           <h1 className={styles.title}>Expenses</h1>
-          <p className={styles.subtitle}>Everything you&apos;ve spent, newest first.</p>
+          <p className={styles.subtitle}>Filter, sort and browse everything you&apos;ve spent.</p>
         </div>
         <Button
           onClick={() => {
@@ -121,6 +189,15 @@ function ExpensesPage() {
           Add expense
         </Button>
       </div>
+
+      {/* key: a new set of applied filters (e.g. after the back button) resets the panel's draft inputs.
+          Only the filters, not sort/page: sorting the table must not wipe what's typed but not applied yet. */}
+      <ExpenseFilters
+        key={JSON.stringify(appliedFilters)}
+        filters={appliedFilters}
+        categories={categoriesState.categories}
+        onApply={setFilters}
+      />
 
       {notice && <ErrorAlert className={styles.alert}>{notice}</ErrorAlert>}
       {renderContent()}

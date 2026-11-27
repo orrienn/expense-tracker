@@ -29,6 +29,16 @@
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-md);
+  transition: opacity 0.15s;
+}
+
+/* The next page/filter result is loading: the old one stays visible but dimmed, so nothing jumps */
+.refreshing {
+  opacity: 0.6;
+}
+
+.pagination {
+  margin-top: 1rem;
 }
 
 .status {
@@ -48,4 +58,17 @@
   align-items: flex-start;
   gap: 0.75rem;
   margin-top: 1.5rem;
+}
+
+.errorActions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.emptyFiltered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }

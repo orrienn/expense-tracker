@@ -67,3 +67,35 @@
   justify-content: flex-end;
   gap: 0.5rem;
 }
+
+/* Header button that looks like plain header text, so the header row doesn't change its look */
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: none;
+  background: none;
+  font-weight: inherit;
+  color: inherit;
+}
+
+.sortButton:hover {
+  color: var(--color-text);
+}
+
+.sortButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+}
+
+.sortIcon {
+  font-size: 0.75em;
+  color: var(--color-primary);
+}
+
+/* Faint arrow: "this column can be sorted too" */
+.sortIconInactive {
+  font-size: 0.75em;
+  opacity: 0.5;
+}

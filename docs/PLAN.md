@@ -61,7 +61,7 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 
 ### Etap 3: Filtrowanie i statystyki
 - [x] Filtrowanie, sortowanie i paginacja wydatków (backend)
-- [ ] Frontend: panel filtrów i paginacja
+- [x] Frontend: panel filtrów i paginacja
 - [ ] Endpoint `/stats/summary`
 - [ ] Frontend: dashboard z wykresami (Recharts)
 
@@ -172,3 +172,17 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - Indeks `idx_expenses_user_date (user_id, expense_date)` pod najczęstsze zapytanie (tworzony przez `ddl-auto=update`).
 - `JpaSpecificationExecutor` dodaje `delete(DeleteSpecification)`, więc w testach `delete(any())` jest niejednoznaczne:
   trzeba pisać `any(Expense.class)`.
+- Lista wydatków: filtry, sortowanie i strona w URL-u (`useSearchParams`, hook `useExpenseQuery`), np.
+  `/expenses?from=2026-11-01&categoryId=5&sort=amount,asc&page=2`. Wstecz cofa zmianę, link da się skopiować,
+  a dashboard może linkować do przefiltrowanej listy. Domyślne wartości nie trafiają do URL-a. Złe wartości
+  (np. `?page=abc`, `from=2026-02-31`, odwrócony zakres) są pomijane w `parseExpenseQuery`, więc backend nie dostaje 400.
+  Strona w URL-u i na ekranie od 1, w API od 0 (przeliczenie tylko w `toApiParams`).
+- Filtry stosowane po „Apply”/Enter (szkic w stanie `ExpenseFilters`, a nie zapytanie przy każdym znaku). Panel dostaje
+  `key` z zastosowanych filtrów, więc po zmianie z zewnątrz (Wstecz, „Clear filters”) React tworzy go od nowa.
+  Sortowanie nagłówkami Date/Amount (`aria-sort`) działa od razu; zmiana filtrów lub sortowania → strona 1.
+- Wydatki (inaczej niż kategorie): po dodaniu/edycji/usunięciu ponownie pobieramy bieżącą stronę zamiast poprawiać
+  listę lokalnie, bo przy filtrach i stronach nowy wydatek może nie pasować albo należeć na inną stronę.
+  Strona za końcem (np. po usunięciu jedynego wydatku na ostatniej) → przejście na ostatnią z `replace`.
+- `useExpenses`: zamiast flagi `loading` pamiętamy klucz żądania, do którego należy ostatni wynik
+  (`loading = result.key !== requestKey`). Efekt nie ustawia stanu synchronicznie (reguła lintera hooków),
+  a stara strona zostaje widoczna (przygaszona) podczas ładowania kolejnej.

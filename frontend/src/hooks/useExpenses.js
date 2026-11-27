@@ -1,60 +1,83 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as expensesApi from '../api/expenses.js'
+import { toApiParams } from '../utils/expenseQuery.js'
 
-// Same order as the backend: newest date first; for the same date the later-added (higher id) first.
-// ISO dates ("2026-11-15") compare correctly as plain strings.
-function sortNewestFirst(expenses) {
-  return [...expenses].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
-}
-
-// Same pattern as useCategories (see the comments there).
-// In Stage 3 the list moves to server-side filtering and paging, so this hook will change.
-export function useExpenses() {
-  const [expenses, setExpenses] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+// Loads one page of expenses for the given query (see useExpenseQuery) and reloads it when the query changes.
+//
+// Unlike useCategories, add/update/remove don't patch the list locally: with filters and pages
+// a new expense may not match the filters or may belong on another page, and the totals change.
+// So after every change we simply load the current page again.
+//
+// Instead of a separate "loading" flag, we remember which request the last result belongs to.
+// The list is loading whenever that isn't the current request. This way the effect never has to
+// set state synchronously (the React hooks lint rule warns about that), and an old page stays visible
+// (dimmed) while the next one is loading.
+export function useExpenses(query) {
+  const params = useMemo(() => toApiParams(query), [query])
+  // Changing this number loads the same page again (after add/update/remove or "Try again")
   const [reloadKey, setReloadKey] = useState(0)
+  const requestKey = `${JSON.stringify(params)}#${reloadKey}`
+
+  // data: the last loaded page ({ content, page, size, totalElements, totalPages }), null before the first one
+  const [result, setResult] = useState({ key: null, data: null, error: null })
 
   useEffect(() => {
+    // Same "ignore" trick as in useCategories: a response that arrives after the query changed is dropped
     let ignore = false
 
     expensesApi
-      .getExpenses()
+      .getExpenses(params)
       .then((data) => {
-        if (!ignore) setExpenses(sortNewestFirst(data))
+        if (!ignore) setResult({ key: requestKey, data, error: null })
       })
-      .catch((err) => {
-        if (!ignore) setError(err)
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false)
+      .catch((error) => {
+        if (!ignore) setResult((prev) => ({ key: requestKey, data: prev.data, error }))
       })
 
     return () => {
       ignore = true
     }
-  }, [reloadKey])
+  }, [params, requestKey])
+
+  const loading = result.key !== requestKey
 
   const reload = useCallback(() => {
-    setLoading(true)
-    setError(null)
     setReloadKey((key) => key + 1)
   }, [])
 
-  const add = useCallback(async (expense) => {
-    const created = await expensesApi.createExpense(expense)
-    setExpenses((prev) => sortNewestFirst([...prev, created]))
-  }, [])
+  // These throw on failure (e.g. 404), so the calling page/form can show the error
+  const add = useCallback(
+    async (expense) => {
+      await expensesApi.createExpense(expense)
+      reload()
+    },
+    [reload],
+  )
 
-  const update = useCallback(async (id, expense) => {
-    const updated = await expensesApi.updateExpense(id, expense)
-    setExpenses((prev) => sortNewestFirst(prev.map((item) => (item.id === id ? updated : item))))
-  }, [])
+  const update = useCallback(
+    async (id, expense) => {
+      await expensesApi.updateExpense(id, expense)
+      reload()
+    },
+    [reload],
+  )
 
-  const remove = useCallback(async (id) => {
-    await expensesApi.deleteExpense(id)
-    setExpenses((prev) => prev.filter((item) => item.id !== id))
-  }, [])
+  const remove = useCallback(
+    async (id) => {
+      await expensesApi.deleteExpense(id)
+      reload()
+    },
+    [reload],
+  )
 
-  return { expenses, loading, error, reload, add, update, remove }
+  return {
+    data: result.data,
+    loading,
+    // An error belongs only to the request it came from; a new request starts without one
+    error: loading ? null : result.error,
+    reload,
+    add,
+    update,
+    remove,
+  }
 }
