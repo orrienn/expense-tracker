@@ -67,7 +67,7 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 
 ### Etap 4: Dopracowanie
 - [x] Przegląd stanów ładowania/błędów/pustych list + drobne poprawki (język komunikatów walidacji, leniwe ładowanie dashboardu)
-- [ ] README: opis, screenshoty, instrukcja uruchomienia, stack
+- [x] README: opis, screenshoty, instrukcja uruchomienia, stack
 
 ## Pomysły na później (opcjonalne)
 - Dockerfile dla backendu i frontendu, pełny `docker compose up` (pominięte w Etapie 4: baza już działa w Dockerze,
@@ -221,3 +221,6 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - Komunikaty walidacji zawsze po angielsku: `spring.web.locale=en` + `spring.web.locale-resolver=fixed`. Domyślnie
   Spring brał język z nagłówka `Accept-Language` (albo z języka systemu serwera), więc polska przeglądarka dostawała
   „nie może być odstępem” obok naszych angielskich komunikatów. Test w `CategoryIntegrationTest` wysyła `pl-PL`.
+- README celowo krótkie (opis, funkcje, stack, uruchomienie, 2 screenshoty), po angielsku. Bez tabeli API
+  i struktury katalogów (jest tutaj i na GitHubie). Screenshoty (`docs/screenshots/`) z tymczasowego konta demo
+  z wygenerowanymi danymi, usuniętego po zrobieniu zdjęć. Usunięty szablonowy `frontend/README.md` z Vite.
