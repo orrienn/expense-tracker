@@ -25,6 +25,15 @@
   --color-danger-bg: #fef2f2;
   --color-danger-text: #b91c1c;
 
+  /* Charts. One series per chart, so one bar color (the brand blue, 5:1 contrast on white);
+     grid and axes stay quiet so the data is the loudest thing */
+  --color-chart-bar: var(--color-primary);
+  --color-chart-bar-active: var(--color-primary-hover);
+  --color-chart-track: #dbeafe; /* lighter step of the same blue: the empty part of a bar */
+  --color-chart-grid: #e2e8f0;
+  --color-chart-axis: var(--color-text-subtle);
+  --color-chart-cursor: var(--color-bg); /* band behind the hovered month */
+
   --radius-md: 0.375rem;
   --radius-lg: 0.75rem;
 

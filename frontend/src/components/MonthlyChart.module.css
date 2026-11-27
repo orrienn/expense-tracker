@@ -1,0 +1,24 @@
+/* Recharts measures this element (the "responsive" prop), so the chart's size is set here */
+.chart {
+  width: 100%;
+  height: 16rem;
+}
+
+.tooltip {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+/* The number is what the reader is looking for, so it comes first and stronger than the label */
+.tooltipValue {
+  font-weight: 600;
+  color: var(--color-text-strong);
+}
+
+.tooltipLabel {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

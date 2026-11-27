@@ -1,4 +1,11 @@
-/* Temporary styles for the placeholder dashboard (the real one comes in Stage 3) */
+/* Title on the left, the period select on the right; wraps on narrow screens */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
 
 .title {
   font-size: var(--font-size-xl);
@@ -6,12 +13,78 @@
   color: var(--color-text);
 }
 
-.info {
-  margin-top: 0.5rem;
-  color: var(--color-text-muted);
+.subtitle {
+  margin-top: 0.25rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-subtle);
 }
 
-.email {
-  font-weight: 500;
-  color: var(--color-text);
+.period {
+  width: 12rem;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+  transition: opacity 0.15s;
+}
+
+/* A new period is loading: the old numbers stay visible but dimmed, so nothing jumps */
+.refreshing {
+  opacity: 0.6;
+}
+
+/* As many tiles in a row as fit at min. 12rem each (3 on a desktop, 1 on a phone) */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  padding: 1.5rem;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.cardTitle {
+  font-weight: 600;
+  color: var(--color-text-strong);
+}
+
+.cardSubtitle {
+  margin-top: 0.125rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-subtle);
+}
+
+.chart {
+  margin-top: 1rem;
+}
+
+/* The rows have their own padding (for the hover background), so pull them to the card's edge */
+.categories {
+  margin: 0.75rem -0.75rem 0;
+}
+
+.status {
+  margin-top: 1.5rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-subtle);
+}
+
+.empty {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-subtle);
+}
+
+.loadError {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
 }

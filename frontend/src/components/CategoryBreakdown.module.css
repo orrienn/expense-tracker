@@ -1,0 +1,90 @@
+.list {
+  list-style: none;
+}
+
+/* Name | amount | share in the first line, the bar across the whole width below.
+   minmax(0, 1fr): the name column may shrink below its text width, so a long name gets "…" */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3rem;
+  align-items: baseline;
+  gap: 0.375rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+}
+
+.row:hover {
+  background-color: var(--color-surface-hover);
+  text-decoration: none;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Name and count side by side; when they don't fit (phone), the count moves to the next line
+   instead of cutting the name */
+.label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Only a name longer than the whole line gets "…" */
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.uncategorized {
+  font-style: italic;
+  color: var(--color-text-muted);
+}
+
+.count {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+}
+
+/* tabular-nums: every digit equally wide, so the numbers line up from row to row */
+.amount,
+.share {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.amount {
+  font-weight: 600;
+}
+
+.share {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.bar {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 0.5rem;
+}
+
+.track {
+  fill: var(--color-chart-track);
+}
+
+.fill {
+  fill: var(--color-chart-bar);
+}
+
+.row:hover .fill {
+  fill: var(--color-chart-bar-active);
+}

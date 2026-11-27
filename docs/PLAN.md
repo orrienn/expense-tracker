@@ -63,7 +63,7 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - [x] Filtrowanie, sortowanie i paginacja wydatków (backend)
 - [x] Frontend: panel filtrów i paginacja
 - [x] Endpoint `/stats/summary`
-- [ ] Frontend: dashboard z wykresami (Recharts)
+- [x] Frontend: dashboard z wykresami (Recharts)
 
 ### Etap 4: Dopracowanie
 - [ ] Obsługa stanów ładowania/błędów/pustych list na froncie
@@ -202,3 +202,17 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - „Dziś” z beana `Clock` (`ClockConfig`) zamiast `LocalDate.now()`: test jednostkowy podaje `Clock.fixed(...)`.
   Strefa serwera; dashboard wysyła `from`/`to` policzone z lokalnej daty przeglądarki.
 - Java 17: bez `List.getFirst()`/`getLast()` (są od Javy 21).
+- Dashboard: okres w URL-u (`/dashboard?period=6m`, presety 6m / 12m / year, domyślnie 12m bez parametru).
+  `from`/`to` liczone z lokalnej daty przeglądarki (`utils/statsPeriod.js`), zawsze pełne miesiące do dziś.
+  `useStatsSummary` ma ten sam wzorzec klucza żądania co `useExpenses` (stare dane przygaszone przy zmianie okresu).
+- Kafelki: suma za okres, ten miesiąc (ze zmianą % wobec poprzedniego, bez procentu gdy poprzedni = 0)
+  i poprzedni miesiąc (= dwa ostatnie `byMonth`; w styczniu przy „This year” go nie ma). Zmiana procentowa
+  bez czerwieni/zieleni: wyższe wydatki nie zawsze są „złe”.
+- Wykres miesięcy: Recharts `BarChart` z propem `responsive` (rozmiar z CSS Modules, bez stylów inline),
+  jedna seria = jeden kolor, bez legendy. Kolory jako zmienne CSS (`--color-chart-*` w `index.css`), bo atrybuty
+  SVG `fill`/`stroke` przyjmują `var(...)`. Dla czytników ekranu `aria-label` na wykresie i ukryta tabela z danymi.
+- Kategorie: lista poziomych pasków w HTML + małe SVG (szerokość `rect` w % jako atrybut), nie wykres Recharts,
+  bo każdy wiersz to link do `/expenses?categoryId=…&from=…&to=…` (z `toSearchParams`), a linki działają
+  z klawiatury. Pasek = udział w sumie okresu. Bez wykresu kołowego (długości porównuje się łatwiej niż kąty).
+- Na Etap 4: Recharts powiększył bundle do ~700 kB (ostrzeżenie Vite > 500 kB). Można ładować dashboard leniwie
+  (`React.lazy` + `Suspense`), wtedy Recharts pobiera się dopiero po wejściu na dashboard.
