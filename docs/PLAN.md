@@ -1,7 +1,6 @@
 # Plan projektu: Expense Tracker
 
-Aktualizuj ten plik po każdym skończonym zadaniu (`[ ]` → `[x]`).
-Zaczynając sesję z agentem: *"Przeczytaj AGENTS.md i docs/PLAN.md, zajmiemy się: <punkt z listy>"*.
+Ten plik jest aktualizowany po każdym skończonym zadaniu (`[ ]` → `[x]`).
 
 ## Model danych
 - **User**: id, email (unikalny), passwordHash, createdAt
@@ -69,19 +68,7 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - [x] Przegląd stanów ładowania/błędów/pustych list + drobne poprawki (język komunikatów walidacji, leniwe ładowanie dashboardu)
 - [x] README: opis, screenshoty, instrukcja uruchomienia, stack
 
-## Pomysły na później (opcjonalne)
-- Dockerfile dla backendu i frontendu, pełny `docker compose up` (pominięte w Etapie 4: baza już działa w Dockerze,
-  a uruchomienie backendu i frontendu to dwie komendy z README)
-- Seed z przykładowymi danymi do demo (pominięte: dane do screenshotów z tymczasowego skryptu, kilka wydatków
-  łatwo dodać ręcznie)
-- Wdrożenie, np. Render / Railway / Fly.io (pominięte: README ze screenshotami pokazuje aplikację)
-- Eksport wydatków do CSV
-- Budżety miesięczne z ostrzeżeniem o przekroczeniu
-- Wydatki cykliczne
-- Ciemny motyw
-
 ## Notatki / decyzje
-- (tu wpisuj ustalenia, np. dlaczego wybrano JWT w pamięci zamiast localStorage)
 - Spring Boot 4 (nie 3): aktualna wersja, 3.x nie ma już darmowego wsparcia. Java 17 (minimum dla Boot 4).
 - Backend czyta `../.env` przez `spring.config.import=optional:file:../.env[.properties]` (wbudowane w Springa,
   bez dodatkowej biblioteki). Zmienne środowiskowe systemu mają pierwszeństwo przed `.env`.
