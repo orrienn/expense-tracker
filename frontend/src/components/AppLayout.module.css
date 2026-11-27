@@ -69,3 +69,8 @@
   margin: 0 auto;
   padding: 2rem 1rem;
 }
+
+.pageLoading {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-subtle);
+}

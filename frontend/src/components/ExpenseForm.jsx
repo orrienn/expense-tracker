@@ -20,7 +20,7 @@ const SERVER_FIELD_NAMES = { amount: 'amount', date: 'date', description: 'descr
 
 // Add/edit form for one expense. expense = null means "add".
 // onSubmit(payload) comes from the page and throws on failure; on success the page closes the modal.
-function ExpenseForm({ expense, categories, categoriesError, onSubmit, onCancel }) {
+function ExpenseForm({ expense, categories, categoriesLoading, categoriesError, onSubmit, onCancel }) {
   const today = todayISO()
 
   // Form fields are always strings (that's what inputs work with); converted when submitting
@@ -76,7 +76,10 @@ function ExpenseForm({ expense, categories, categoriesError, onSubmit, onCancel 
   }
 
   let categoryHint = null
-  if (categoriesError) {
+  // While loading the list is still empty: without this the hint below would say "No categories yet"
+  if (categoriesLoading) {
+    categoryHint = 'Loading categories…'
+  } else if (categoriesError) {
     categoryHint = "Couldn't load categories. You can still save the expense as Uncategorized."
   } else if (categories.length === 0) {
     categoryHint = (

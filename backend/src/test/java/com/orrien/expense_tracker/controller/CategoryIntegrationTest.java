@@ -110,6 +110,16 @@ class CategoryIntegrationTest {
     }
 
     @Test
+    void validationMessagesAreInEnglishWhateverTheBrowserLanguage() throws Exception {
+        // spring.web.locale-resolver=fixed: the Accept-Language header doesn't change the message language
+        mockMvc.perform(post("/api/categories").header("Authorization", bearer(aliceToken))
+                        .header("Accept-Language", "pl-PL")
+                        .contentType(MediaType.APPLICATION_JSON).content(nameJson("   ")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.name").value("must not be blank"));
+    }
+
+    @Test
     void deletingCategoryKeepsItsExpensesAsUncategorized() throws Exception {
         long categoryId = createCategory(aliceToken, "Food");
         Category category = categoryRepository.findById(categoryId).orElseThrow();

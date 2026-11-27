@@ -66,13 +66,15 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - [x] Frontend: dashboard z wykresami (Recharts)
 
 ### Etap 4: Dopracowanie
-- [ ] Obsługa stanów ładowania/błędów/pustych list na froncie
-- [ ] Dockerfile dla backendu i frontendu, pełny `docker-compose up`
-- [ ] Seed z przykładowymi danymi do demo
+- [x] Przegląd stanów ładowania/błędów/pustych list + drobne poprawki (język komunikatów walidacji, leniwe ładowanie dashboardu)
 - [ ] README: opis, screenshoty, instrukcja uruchomienia, stack
-- [ ] Wdrożenie (opcjonalnie): np. Render / Railway / Fly.io
 
 ## Pomysły na później (opcjonalne)
+- Dockerfile dla backendu i frontendu, pełny `docker compose up` (pominięte w Etapie 4: baza już działa w Dockerze,
+  a uruchomienie backendu i frontendu to dwie komendy z README)
+- Seed z przykładowymi danymi do demo (pominięte: dane do screenshotów z tymczasowego skryptu, kilka wydatków
+  łatwo dodać ręcznie)
+- Wdrożenie, np. Render / Railway / Fly.io (pominięte: README ze screenshotami pokazuje aplikację)
 - Eksport wydatków do CSV
 - Budżety miesięczne z ostrzeżeniem o przekroczeniu
 - Wydatki cykliczne
@@ -214,5 +216,8 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - Kategorie: lista poziomych pasków w HTML + małe SVG (szerokość `rect` w % jako atrybut), nie wykres Recharts,
   bo każdy wiersz to link do `/expenses?categoryId=…&from=…&to=…` (z `toSearchParams`), a linki działają
   z klawiatury. Pasek = udział w sumie okresu. Bez wykresu kołowego (długości porównuje się łatwiej niż kąty).
-- Na Etap 4: Recharts powiększył bundle do ~700 kB (ostrzeżenie Vite > 500 kB). Można ładować dashboard leniwie
-  (`React.lazy` + `Suspense`), wtedy Recharts pobiera się dopiero po wejściu na dashboard.
+- Dashboard ładowany leniwie (`React.lazy` w `App.jsx`, `Suspense` wokół `<Outlet />` w `AppLayout`): Recharts
+  trafia do osobnego pliku (~357 kB), główna paczka ~348 kB zamiast ~700 kB (znikło ostrzeżenie Vite > 500 kB).
+- Komunikaty walidacji zawsze po angielsku: `spring.web.locale=en` + `spring.web.locale-resolver=fixed`. Domyślnie
+  Spring brał język z nagłówka `Accept-Language` (albo z języka systemu serwera), więc polska przeglądarka dostawała
+  „nie może być odstępem” obok naszych angielskich komunikatów. Test w `CategoryIntegrationTest` wysyła `pl-PL`.

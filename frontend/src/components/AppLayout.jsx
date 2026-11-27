@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.js'
 import Button from './Button.jsx'
@@ -45,7 +46,10 @@ function AppLayout() {
       </header>
 
       <main className={styles.main}>
-        <Outlet />
+        {/* Shown while a lazily loaded page (see App.jsx) is downloading; the header stays visible */}
+        <Suspense fallback={<p className={styles.pageLoading}>Loading…</p>}>
+          <Outlet />
+        </Suspense>
       </main>
     </>
   )

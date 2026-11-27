@@ -206,6 +206,7 @@ function ExpensesPage() {
         <ExpenseForm
           expense={modal?.expense ?? null}
           categories={categoriesState.categories}
+          categoriesLoading={categoriesState.loading}
           categoriesError={categoriesState.error}
           onSubmit={handleSubmit}
           onCancel={() => setModal(null)}

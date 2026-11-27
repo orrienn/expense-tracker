@@ -1,13 +1,18 @@
+import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout.jsx'
 import GuestRoute from './components/GuestRoute.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import CategoriesPage from './pages/CategoriesPage.jsx'
-import DashboardPage from './pages/DashboardPage.jsx'
 import ExpensesPage from './pages/ExpensesPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+
+// Loaded only when first needed: the dashboard brings Recharts (a large library), so it goes into
+// a separate file and the login page and the expense list don't have to download it.
+// While it downloads, the <Suspense> in AppLayout shows a loading message.
+const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'))
 
 // The list of routes
 function App() {
