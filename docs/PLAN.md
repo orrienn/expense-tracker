@@ -24,7 +24,7 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 | POST | /expenses | dodanie wydatku |
 | PUT | /expenses/{id} | edycja |
 | DELETE | /expenses/{id} | usunięcie |
-| GET | /stats/summary | suma w wybranym okresie, wydatki wg kategorii, wydatki wg miesięcy |
+| GET | /stats/summary | `from`, `to` (domyślnie ostatnie 12 miesięcy): suma, liczba, wydatki wg kategorii i wg miesięcy |
 
 ## Ekrany frontendu
 - `/login`, `/register`
@@ -62,7 +62,7 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 ### Etap 3: Filtrowanie i statystyki
 - [x] Filtrowanie, sortowanie i paginacja wydatków (backend)
 - [x] Frontend: panel filtrów i paginacja
-- [ ] Endpoint `/stats/summary`
+- [x] Endpoint `/stats/summary`
 - [ ] Frontend: dashboard z wykresami (Recharts)
 
 ### Etap 4: Dopracowanie
@@ -189,3 +189,16 @@ Relacje: User 1—N Category, User 1—N Expense, Category 1—N Expense.
 - `getErrorMessage`: „Can't reach the server” tylko dla prawdziwego błędu sieci (`axios.isAxiosError` bez `response`).
   Wyjątek spoza axiosa (błąd w naszym kodzie) → ogólny komunikat + `console.error` (raz na błąd, `WeakSet`).
   Błędów axiosa nie logujemy: mają w sobie konfigurację żądania z nagłówkiem `Authorization` (token).
+- `GET /stats/summary`: jedna odpowiedź na cały dashboard: `from`, `to`, `total`, `count`, `byCategory`
+  (`{category: {id, name} | null, total, count}`, od największej sumy, przy remisie A–Z, „Uncategorized” na końcu)
+  i `byMonth` (`{month: "2026-11", total, count}`, każdy miesiąc okresu, puste jako 0, uzupełniane w serwisie).
+  Domyślnie od 1. dnia miesiąca 11 miesięcy wstecz do dziś. Karty „ten/poprzedni miesiąc” = dwa ostatnie `byMonth`.
+- Statystyki liczy baza: dwa zapytania JPQL z `SUM`/`COUNT`/`GROUP BY`, wyniki od razu w małe rekordy
+  (`SELECT new ...CategoryTotalRow(...)`), serwis zamienia je na DTO. Po kategorii `LEFT JOIN e.category`
+  (inaczej wydatki bez kategorii by zniknęły). Po miesiącu `year()`/`month()` z HQL (działa na H2 i Postgresie,
+  `date_trunc` tylko na Postgresie). Sprawdzone ręcznie na PostgreSQL. `total`/`count` = suma grup po kategorii.
+- Okres walidowany w `StatsService` po uzupełnieniu domyślnych dat (nie adnotacjami): odwrócony albo dłuższy niż
+  10 lat → `InvalidPeriodException` (baza `BadRequestException`) → 400 z `detail`.
+- „Dziś” z beana `Clock` (`ClockConfig`) zamiast `LocalDate.now()`: test jednostkowy podaje `Clock.fixed(...)`.
+  Strefa serwera; dashboard wysyła `from`/`to` policzone z lokalnej daty przeglądarki.
+- Java 17: bez `List.getFirst()`/`getLast()` (są od Javy 21).
